@@ -3,6 +3,8 @@
 # Copiar a compose.override.yaml y ajustar la red externa si es necesario.
 services:
   phpipam-www:
+    environment:
+      IPAM_TRUST_X_FORWARDED: "true"
     ports: !reset []
     networks:
       - proxy

@@ -16,7 +16,8 @@ Las imágenes `phpipam/phpipam-www` y `phpipam/phpipam-cron` las mantiene el pro
 ## Requisitos y puertos
 
 - Docker Engine y Docker Compose v2.
-- Para publicar mediante un proxy tipo NGINX Proxy Manager o Cloudflare Tunnel, la red Docker externa `proxy` debe existir. `compose.override.yaml` conecta allí el frontend y quita la publicación directa del puerto.
+- Para publicar mediante un proxy tipo NGINX Proxy Manager o Cloudflare Tunnel, la red Docker externa `proxy` debe existir. `compose.override.yaml` conecta allí el frontend, quita la publicación directa del puerto y activa `IPAM_TRUST_X_FORWARDED=true` para respetar el esquema HTTPS indicado por el proxy.
+- Activa esa opción solo cuando el acceso pase por un proxy de confianza que controle o reescriba los encabezados `X-Forwarded-*`; aceptarlos de clientes no confiables puede permitir suplantar información de la solicitud.
 - `compose.override.example.yaml` es la plantilla versionada en Git. Cópiala como `compose.override.yaml` y adapta la red según la instalación local; el archivo local `compose.override.yaml` no se sincroniza en Git.
 - Sin proxy, usa `docker compose -f compose.yaml ...` para omitir el override y publicar el puerto del archivo base.
 - El puerto interno web es `80`. El archivo base lo publica como `8002:80`; el override lo elimina para que el acceso sea solo a través de `proxy`.
@@ -28,7 +29,7 @@ Las imágenes `phpipam/phpipam-www` y `phpipam/phpipam-cron` las mantiene el pro
 Cuando este repositorio esté disponible en un remoto Git autorizado, clone su URL y entre en la carpeta:
 
 ```sh
-git clone <URL_DEL_REPOSITORIO> phpipam
+git clone https://github.com/groales/phpipam phpipam
 cd phpipam
 cp .env.example .env
 ```
@@ -45,8 +46,6 @@ Asegúrese de que la red externa `proxy` exista y conecte a ella el contenedor d
 docker compose config --quiet
 docker compose up -d --pull always
 ```
-
-No se configura ni publica un remoto desde este proyecto local.
 
 ## Despliegue manual sin Git
 
@@ -76,14 +75,13 @@ Al primer arranque, abra phpIPAM y complete el asistente de instalación. Despu�
 - `DB_PASSWORD`: contraseña de la base de datos; obligatoria y nunca debe añadirse al repositorio.
 - `SCAN_INTERVAL`: frecuencia del cron; valor predeterminado `1h`.
 - `IPAM_DISABLE_INSTALLER`: `false` inicialmente; cambie a `true` al terminar el asistente de instalación.
+- `IPAM_TRUST_X_FORWARDED`: lo habilita el override para el proxy de confianza; no se aplica al despliegue directo sin proxy.
 
-Compose lee automáticamente el archivo local `.env`. También se pueden pasar variables con `docker compose run -e ...` o usando `env_file:`/`environment:` en Compose. No introduzca contraseñas en imágenes, repositorios ni registros; la documentación de las imágenes también admite variables terminadas en `_FILE` para cargar secretos desde archivos.
+Compose lee automáticamente el archivo local `.env`. 
 
 ## Persistencia y operación
 
 - `phpipam_db` (volumen Docker nombrado): archivos de la base de datos MariaDB, montados en `/var/lib/mysql`.
-- `./data/logo`: logos personalizados de phpIPAM.
-- `./data/ca-certs`: certificados raíz personalizados de confianza, montados en solo lectura.
 - `.env`: configuración sensible local, excluida de Git.
 
 Haga copias de seguridad coherentes de la base de datos y guarde una copia segura de `.env`. El volumen `phpipam_db` sobrevive a `docker compose down` y a la recreación de contenedores. No lo elimine si necesita conservar la base de datos. Solo debe ejecutarse una instancia del servicio `phpipam-cron`.
