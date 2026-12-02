@@ -1,0 +1,14 @@
+# Plantilla versionada para publicar phpIPAM mediante un proxy inverso,
+# por ejemplo NGINX Proxy Manager o Cloudflare Tunnel.
+# Copiar a compose.override.yaml y ajustar la red externa si es necesario.
+services:
+  phpipam-www:
+    ports: !reset []
+    networks:
+      - proxy
+      - default
+
+networks:
+  default:
+  proxy:
+    external: true

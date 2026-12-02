@@ -16,8 +16,9 @@ Las imágenes `phpipam/phpipam-www` y `phpipam/phpipam-cron` las mantiene el pro
 ## Requisitos y puertos
 
 - Docker Engine y Docker Compose v2.
-- La red Docker externa `proxy` ya debe existir, porque `compose.override.yaml` conecta allí el frontend. Si se usa un proxy inverso, únalo también a esta red.
-- Sin proxy, use `docker compose -f compose.yaml ...` para omitir el override.
+- Para publicar mediante un proxy tipo NGINX Proxy Manager o Cloudflare Tunnel, la red Docker externa `proxy` debe existir. `compose.override.yaml` conecta allí el frontend y quita la publicación directa del puerto.
+- `compose.override.example.yaml` es la plantilla versionada en Git. Cópiala como `compose.override.yaml` y adapta la red según la instalación local; el archivo local `compose.override.yaml` no se sincroniza en Git.
+- Sin proxy, usa `docker compose -f compose.yaml ...` para omitir el override y publicar el puerto del archivo base.
 - El puerto interno web es `80`. El archivo base lo publica como `8002:80`; el override lo elimina para que el acceso sea solo a través de `proxy`.
 - MariaDB escucha internamente en `3306`; no se publica al host.
 - phpIPAM requiere las capacidades `NET_ADMIN` y `NET_RAW` para las funciones de ping y SNMP. Las imágenes documentan que Docker rootless no está soportado.
@@ -32,7 +33,13 @@ cd phpipam
 cp .env.example .env
 ```
 
-Edite `.env`, configure una contraseña única y robusta en `DB_PASSWORD`, y compruebe que la red `proxy` existe. A continuación:
+Edite `.env` y configure una contraseña única y robusta en `DB_PASSWORD`. Para publicar con NGINX Proxy Manager o Cloudflare Tunnel, copie la plantilla versionada del override:
+
+```sh
+cp compose.override.example.yaml compose.override.yaml
+```
+
+Asegúrese de que la red externa `proxy` exista y conecte a ella el contenedor del proxy. Sin proxy, omita la creación del override para conservar la publicación directa `8002:80`. A continuación:
 
 ```sh
 docker compose config --quiet
@@ -43,13 +50,14 @@ No se configura ni publica un remoto desde este proyecto local.
 
 ## Despliegue manual sin Git
 
-Copie `compose.yaml`, `compose.override.yaml` y `.env.example` en una carpeta de proyecto. Cree `.env` a partir del ejemplo, edite `DB_PASSWORD` y cree la red externa si todavía no existe:
+Copie `compose.yaml`, `compose.override.example.yaml` y `.env.example` en una carpeta de proyecto. Cree `.env` a partir del ejemplo y edite `DB_PASSWORD`. Si publicará mediante NGINX Proxy Manager o Cloudflare Tunnel, cree el override local y la red externa:
 
 ```sh
+cp compose.override.example.yaml compose.override.yaml
 docker network create proxy
 ```
 
-Si ya existe, no es necesario volver a crearla. Valide y levante los servicios:
+Si la red ya existe, no es necesario volver a crearla. Si no usará proxy, no cree `compose.override.yaml`: el archivo base publicará `8002:80`. Valide y levante los servicios:
 
 ```sh
 docker compose config --quiet
@@ -57,7 +65,7 @@ docker compose up -d --pull always
 docker compose ps
 ```
 
-Con el override predeterminado, configure el proxy inverso para enrutar a `phpipam-www:80` dentro de la red `proxy`. Para acceder directamente por `http://<host>:8002`, omita el override en los comandos Compose, por ejemplo `docker compose -f compose.yaml up -d --pull always`.
+Con el override activo, configure NGINX Proxy Manager o Cloudflare Tunnel para enrutar a `phpipam-www:80` por la red `proxy`; no se publica `8002` en el host. Sin override, acceda directamente por `http://<host>:8002`.
 
 Al primer arranque, abra phpIPAM y complete el asistente de instalación. Después cambie `IPAM_DISABLE_INSTALLER=true` en `.env` y aplique el cambio con `docker compose up -d`.
 
@@ -73,12 +81,12 @@ Compose lee automáticamente el archivo local `.env`. También se pueden pasar v
 
 ## Persistencia y operación
 
-- `./data/mariadb`: archivos de la base de datos MariaDB.
+- `phpipam_db` (volumen Docker nombrado): archivos de la base de datos MariaDB, montados en `/var/lib/mysql`.
 - `./data/logo`: logos personalizados de phpIPAM.
 - `./data/ca-certs`: certificados raíz personalizados de confianza, montados en solo lectura.
 - `.env`: configuración sensible local, excluida de Git.
 
-Haga copias de seguridad coherentes de la base de datos y guarde una copia segura de `.env`. No borre `data/mariadb` al actualizar o recrear contenedores: contiene la información de phpIPAM. Solo debe ejecutarse una instancia del servicio `phpipam-cron`.
+Haga copias de seguridad coherentes de la base de datos y guarde una copia segura de `.env`. El volumen `phpipam_db` sobrevive a `docker compose down` y a la recreación de contenedores. No lo elimine si necesita conservar la base de datos. Solo debe ejecutarse una instancia del servicio `phpipam-cron`.
 
 Comandos comunes:
 
@@ -90,7 +98,7 @@ docker compose up -d --pull always
 docker compose down
 ```
 
-`docker compose down` conserva los archivos de `data/`. No use `docker compose down -v` salvo que quiera eliminar explícitamente los volúmenes Docker asociados; los datos principales aquí se almacenan en la carpeta del proyecto.
+`docker compose down` conserva los datos del directorio `data/` y del volumen nombrado `phpipam_db`. No use `docker compose down -v` ni `docker volume rm phpipam_db` salvo que quiera borrar deliberadamente los datos de MariaDB.
 
 ## Actualización y seguridad
 

@@ -1,5 +1,6 @@
-# Credenciales locales
+# Configuración local y credenciales
 .env
+compose.override.yaml
 
 # Datos persistentes de la aplicación y la base de datos
 data/

@@ -55,10 +55,14 @@ services:
       MARIADB_USER: ${DB_USER:-phpipam}
       MARIADB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
     volumes:
-      - ./data/mariadb:/var/lib/mysql
+      - phpipam_db:/var/lib/mysql
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
+
+volumes:
+  phpipam_db:
+    name: phpipam_db
