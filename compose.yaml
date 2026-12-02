@@ -1,0 +1,64 @@
+services:
+  phpipam-www:
+    container_name: phpipam-www
+    image: phpipam/phpipam-www:latest
+    ports:
+      - "8002:80"
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Madrid
+      IPAM_DATABASE_HOST: phpipam-db
+      IPAM_DATABASE_USER: ${DB_USER:-phpipam}
+      IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
+      IPAM_DATABASE_PORT: 3306
+      IPAM_DISABLE_INSTALLER: ${IPAM_DISABLE_INSTALLER:-false}
+    volumes:
+      - ./data/logo:/phpipam/css/images/logo
+      - ./data/ca-certs:/usr/local/share/ca-certificates:ro
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    depends_on:
+      phpipam-db:
+        condition: service_healthy
+
+  phpipam-cron:
+    container_name: phpipam-cron
+    image: phpipam/phpipam-cron:latest
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Madrid
+      IPAM_DATABASE_HOST: phpipam-db
+      IPAM_DATABASE_USER: ${DB_USER:-phpipam}
+      IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
+      IPAM_DATABASE_PORT: 3306
+      SCAN_INTERVAL: ${SCAN_INTERVAL:-1h}
+    volumes:
+      - ./data/ca-certs:/usr/local/share/ca-certificates:ro
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    depends_on:
+      phpipam-db:
+        condition: service_healthy
+
+  phpipam-db:
+    container_name: phpipam-db
+    image: mariadb:12
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Madrid
+      MARIADB_RANDOM_ROOT_PASSWORD: '1'
+      MARIADB_DATABASE: ${DB_NAME:-phpipam}
+      MARIADB_USER: ${DB_USER:-phpipam}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    volumes:
+      - ./data/mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s

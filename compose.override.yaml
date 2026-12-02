@@ -1,0 +1,11 @@
+services:
+  phpipam-www:
+    ports: !reset []
+    networks:
+      - proxy
+      - default
+
+networks:
+  default:
+  proxy:
+    external: true
