@@ -79,6 +79,126 @@ Al primer arranque, abra phpIPAM y complete el asistente de instalación. Despu�
 
 Compose lee automáticamente el archivo local `.env`. 
 
+## Archivos de configuración
+
+Los siguientes archivos están incluidos en secciones desplegables para consultar o copiar su contenido. `.env.example` es una plantilla; copia a `.env` y reemplaza el valor de ejemplo de `DB_PASSWORD` por una contraseña segura. No guardes el `.env` real en Git.
+
+<details>
+<summary>compose.yaml</summary>
+
+```yaml
+services:
+  phpipam-www:
+    container_name: phpipam-www
+    image: phpipam/phpipam-www:latest
+    ports:
+      - "8002:80"
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      IPAM_DATABASE_HOST: phpipam-db
+      IPAM_DATABASE_USER: ${DB_USER:-phpipam}
+      IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
+      IPAM_DATABASE_PORT: 3306
+      IPAM_DISABLE_INSTALLER: ${IPAM_DISABLE_INSTALLER:-false}
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    depends_on:
+      phpipam-db:
+        condition: service_healthy
+
+  phpipam-cron:
+    container_name: phpipam-cron
+    image: phpipam/phpipam-cron:latest
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      IPAM_DATABASE_HOST: phpipam-db
+      IPAM_DATABASE_USER: ${DB_USER:-phpipam}
+      IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
+      IPAM_DATABASE_PORT: 3306
+      SCAN_INTERVAL: ${SCAN_INTERVAL:-1h}
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    depends_on:
+      phpipam-db:
+        condition: service_healthy
+
+  phpipam-db:
+    container_name: phpipam-db
+    image: mariadb:12
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      MARIADB_RANDOM_ROOT_PASSWORD: '1'
+      MARIADB_DATABASE: ${DB_NAME:-phpipam}
+      MARIADB_USER: ${DB_USER:-phpipam}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    volumes:
+      - phpipam_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  phpipam_db:
+    name: phpipam_db
+```
+
+</details>
+
+<details>
+<summary>.env.example</summary>
+
+```dotenv
+# Configuración general
+TZ=Europe/Madrid
+
+# Base de datos: usa una contraseña larga y única.
+DB_NAME=phpipam
+DB_USER=phpipam
+DB_PASSWORD=CAMBIAR_POR_PASSWORD_SEGURO
+
+# Intervalo de escaneo del contenedor cron.
+SCAN_INTERVAL=1h
+
+# Cambiar a true después de completar la instalación web.
+IPAM_DISABLE_INSTALLER=false
+```
+
+</details>
+
+<details>
+<summary>compose.override.example.yaml</summary>
+
+```yaml
+# Plantilla versionada para publicar phpIPAM mediante un proxy inverso,
+# por ejemplo NGINX Proxy Manager o Cloudflare Tunnel.
+# Copiar a compose.override.yaml y ajustar la red externa si es necesario.
+services:
+  phpipam-www:
+    environment:
+      IPAM_TRUST_X_FORWARDED: "true"
+    ports: !reset []
+    networks:
+      - proxy
+      - default
+
+networks:
+  default:
+  proxy:
+    external: true
+```
+
+</details>
+
 ## Persistencia y operación
 
 - `phpipam_db` (volumen Docker nombrado): archivos de la base de datos MariaDB, montados en `/var/lib/mysql`.
