@@ -34,7 +34,7 @@ cd phpipam
 cp .env.example .env
 ```
 
-Edite `.env` y configure una contraseña única y robusta en `DB_PASSWORD`. Para publicar con NGINX Proxy Manager o Cloudflare Tunnel, copie la plantilla versionada del override:
+Edite `.env` y configure contraseñas robustas y diferentes en `DB_PASSWORD` y `DB_ROOT_PASSWORD`. Para publicar con NGINX Proxy Manager o Cloudflare Tunnel, copie la plantilla versionada del override:
 
 ```sh
 cp compose.override.example.yaml compose.override.yaml
@@ -49,7 +49,7 @@ docker compose up -d --pull always
 
 ## Despliegue manual sin Git
 
-Copie `compose.yaml`, `compose.override.example.yaml` y `.env.example` en una carpeta de proyecto. Cree `.env` a partir del ejemplo y edite `DB_PASSWORD`. Si publicará mediante NGINX Proxy Manager o Cloudflare Tunnel, cree el override local y la red externa:
+Copie `compose.yaml`, `compose.override.example.yaml` y `.env.example` en una carpeta de proyecto. Cree `.env` a partir del ejemplo y configure contraseñas diferentes en `DB_PASSWORD` y `DB_ROOT_PASSWORD`. Si publicará mediante NGINX Proxy Manager o Cloudflare Tunnel, cree el override local y la red externa:
 
 ```sh
 cp compose.override.example.yaml compose.override.yaml
@@ -66,13 +66,14 @@ docker compose ps
 
 Con el override activo, configure NGINX Proxy Manager o Cloudflare Tunnel para enrutar a `phpipam-www:80` por la red `proxy`; no se publica `8002` en el host. Sin override, acceda directamente por `http://<host>:8002`.
 
-Al primer arranque, abra phpIPAM y complete el asistente de instalación. Después cambie `IPAM_DISABLE_INSTALLER=true` en `.env` y aplique el cambio con `docker compose up -d`.
+En una base vacía, abra phpIPAM y complete el asistente de instalación automática. Use `root` como usuario MariaDB y `DB_ROOT_PASSWORD` como contraseña; mantenga seleccionadas las opciones para crear la base de datos y los permisos. `DB_USER` y `DB_PASSWORD` definen la cuenta de aplicación que el asistente creará. Tras instalar, cambie `IPAM_DISABLE_INSTALLER=true` en `.env` y aplíquelo con `docker compose up -d`. La contraseña root permite administración desde la red interna Compose; MariaDB no publica su puerto al host. Durante la instalación, limite el acceso al asistente a una red privada o HTTPS confiable.
 
 ## Variables de entorno
 
 - `DB_NAME`: base de datos; valor predeterminado `phpipam`.
 - `DB_USER`: usuario de la aplicación; valor predeterminado `phpipam`.
-- `DB_PASSWORD`: contraseña de la base de datos; obligatoria y nunca debe añadirse al repositorio.
+- `DB_PASSWORD`: contraseña de la cuenta de aplicación que crea el asistente; obligatoria y nunca debe añadirse al repositorio.
+- `DB_ROOT_PASSWORD`: contraseña administrativa que usa el asistente para crear el esquema y conceder permisos; usa una contraseña distinta, robusta y nunca la añadas al repositorio.
 - `SCAN_INTERVAL`: frecuencia del cron; valor predeterminado `1h`.
 - `IPAM_DISABLE_INSTALLER`: `false` inicialmente; cambie a `true` al terminar el asistente de instalación.
 - `IPAM_TRUST_X_FORWARDED`: lo habilita el override para el proxy de confianza; no se aplica al despliegue directo sin proxy.
@@ -81,7 +82,7 @@ Compose lee automáticamente el archivo local `.env`.
 
 ## Archivos de configuración
 
-Los siguientes archivos están incluidos en secciones desplegables para consultar o copiar su contenido. `.env.example` es una plantilla; copia a `.env` y reemplaza el valor de ejemplo de `DB_PASSWORD` por una contraseña segura. No guardes el `.env` real en Git.
+Los siguientes archivos están incluidos en secciones desplegables para consultar o copiar su contenido. `.env.example` es una plantilla; copia a `.env` y reemplaza los valores de `DB_PASSWORD` y `DB_ROOT_PASSWORD` por contraseñas distintas y seguras. No guardes el `.env` real en Git.
 
 <details>
 <summary>compose.yaml</summary>
@@ -101,6 +102,7 @@ services:
       IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
       IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
       IPAM_DATABASE_PORT: 3306
+      IPAM_DATABASE_WEBHOST: "%"
       IPAM_DISABLE_INSTALLER: ${IPAM_DISABLE_INSTALLER:-false}
     cap_add:
       - NET_ADMIN
@@ -120,6 +122,7 @@ services:
       IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
       IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
       IPAM_DATABASE_PORT: 3306
+      IPAM_DATABASE_WEBHOST: "%"
       SCAN_INTERVAL: ${SCAN_INTERVAL:-1h}
     cap_add:
       - NET_ADMIN
@@ -134,10 +137,8 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Europe/Madrid}
-      MARIADB_RANDOM_ROOT_PASSWORD: '1'
-      MARIADB_DATABASE: ${DB_NAME:-phpipam}
-      MARIADB_USER: ${DB_USER:-phpipam}
-      MARIADB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Define DB_ROOT_PASSWORD en .env}
+      MARIADB_ROOT_HOST: "%"
     volumes:
       - phpipam_db:/var/lib/mysql
     healthcheck:
@@ -161,10 +162,11 @@ volumes:
 # Configuración general
 TZ=Europe/Madrid
 
-# Base de datos: usa una contraseña larga y única.
+# Base de datos: contraseñas distintas, largas y únicas.
 DB_NAME=phpipam
 DB_USER=phpipam
 DB_PASSWORD=CAMBIAR_POR_PASSWORD_SEGURO
+DB_ROOT_PASSWORD=CAMBIAR_POR_OTRO_PASSWORD_SEGURO
 
 # Intervalo de escaneo del contenedor cron.
 SCAN_INTERVAL=1h

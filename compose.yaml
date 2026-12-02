@@ -12,6 +12,7 @@ services:
       IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
       IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
       IPAM_DATABASE_PORT: 3306
+      IPAM_DATABASE_WEBHOST: "%"
       IPAM_DISABLE_INSTALLER: ${IPAM_DISABLE_INSTALLER:-false}
     cap_add:
       - NET_ADMIN
@@ -31,6 +32,7 @@ services:
       IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
       IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
       IPAM_DATABASE_PORT: 3306
+      IPAM_DATABASE_WEBHOST: "%"
       SCAN_INTERVAL: ${SCAN_INTERVAL:-1h}
     cap_add:
       - NET_ADMIN
@@ -45,10 +47,8 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Europe/Madrid}
-      MARIADB_RANDOM_ROOT_PASSWORD: '1'
-      MARIADB_DATABASE: ${DB_NAME:-phpipam}
-      MARIADB_USER: ${DB_USER:-phpipam}
-      MARIADB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Define DB_ROOT_PASSWORD en .env}
+      MARIADB_ROOT_HOST: "%"
     volumes:
       - phpipam_db:/var/lib/mysql
     healthcheck:
