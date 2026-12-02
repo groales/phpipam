@@ -1,63 +1,45 @@
 services:
-  phpipam-www:
-    container_name: phpipam-www
+  phpipam-web:
+    container_name: phpipam-web
     image: phpipam/phpipam-www:latest
     ports:
       - "8002:80"
-    restart: unless-stopped
     environment:
-      TZ: ${TZ:-Europe/Madrid}
-      IPAM_DATABASE_HOST: phpipam-db
-      IPAM_DATABASE_USER: ${DB_USER:-phpipam}
-      IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
-      IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
-      IPAM_DATABASE_PORT: 3306
-      IPAM_DATABASE_WEBHOST: "%"
-      IPAM_DISABLE_INSTALLER: ${IPAM_DISABLE_INSTALLER:-false}
+      - TZ=${TZ}
+      - IPAM_DATABASE_HOST=phpipam-mariadb
+      - IPAM_DATABASE_PASS=${IPAM_DATABASE_PASS}
+      - IPAM_DATABASE_WEBHOST=%
+      - IPAM_DISABLE_INSTALLER=${IPAM_DISABLE_INSTALLER:-false}
+    restart: unless-stopped
+    depends_on:
+      - phpipam-mariadb
     cap_add:
       - NET_ADMIN
       - NET_RAW
-    depends_on:
-      phpipam-db:
-        condition: service_healthy
 
   phpipam-cron:
     container_name: phpipam-cron
     image: phpipam/phpipam-cron:latest
-    restart: unless-stopped
     environment:
-      TZ: ${TZ:-Europe/Madrid}
-      IPAM_DATABASE_HOST: phpipam-db
-      IPAM_DATABASE_USER: ${DB_USER:-phpipam}
-      IPAM_DATABASE_PASS: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
-      IPAM_DATABASE_NAME: ${DB_NAME:-phpipam}
-      IPAM_DATABASE_PORT: 3306
-      IPAM_DATABASE_WEBHOST: "%"
-      SCAN_INTERVAL: ${SCAN_INTERVAL:-1h}
+      - TZ=${TZ}
+      - IPAM_DATABASE_HOST=phpipam-mariadb
+      - IPAM_DATABASE_PASS=${IPAM_DATABASE_PASS}
+      - SCAN_INTERVAL=${SCAN_INTERVAL:-1h}
+    restart: unless-stopped
+    depends_on:
+      - phpipam-mariadb
     cap_add:
       - NET_ADMIN
       - NET_RAW
-    depends_on:
-      phpipam-db:
-        condition: service_healthy
 
-  phpipam-db:
-    container_name: phpipam-db
-    image: mariadb:12
-    restart: unless-stopped
+  phpipam-mariadb:
+    container_name: phpipam-mariadb
+    image: mariadb:latest
     environment:
-      TZ: ${TZ:-Europe/Madrid}
-      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Define DB_ROOT_PASSWORD en .env}
-      MARIADB_ROOT_HOST: "%"
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+    restart: unless-stopped
     volumes:
-      - phpipam_db:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
+      - phpipam-db-data:/var/lib/mysql
 
 volumes:
-  phpipam_db:
-    name: phpipam_db
+  phpipam-db-data:

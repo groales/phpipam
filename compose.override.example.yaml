@@ -2,7 +2,7 @@
 # por ejemplo NGINX Proxy Manager o Cloudflare Tunnel.
 # Copiar a compose.override.yaml y ajustar la red externa si es necesario.
 services:
-  phpipam-www:
+  phpipam-web:
     environment:
       IPAM_TRUST_X_FORWARDED: "true"
     ports: !reset []
